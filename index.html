@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF8F4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="我们的日常" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>我们的日常 · Private Memory Journal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle Paper Grain Overlay -->
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- ================= PRIVATE PASSWORD GATE + CINEMATIC OPENING ================= -->
+  <section id="gateOverlay" class="gate-overlay" aria-label="私密访问门">
+    <canvas id="petalCanvas" class="petal-canvas" aria-hidden="true"></canvas>
+
+    <!-- Parting Linen Curtains for Opening Animation -->
+    <div class="curtain curtain-left" aria-hidden="true"></div>
+    <div class="curtain curtain-right" aria-hidden="true"></div>
+
+    <!-- Center Private Envelope Card -->
+    <div id="gateCard" class="gate-card">
+      <div class="gate-eyebrow">PRIVATE ARCHIVE · ONLY FOR US</div>
+      <h1 id="gateTitle" class="gate-title">我们的日常</h1>
+      <p id="gateSubtitle" class="gate-subtitle">慢下来，把每一个寻常日子都珍藏</p>
+
+      <!-- Wax Seal Button / Emblem -->
+      <div class="wax-seal-wrap">
+        <div id="waxSeal" class="wax-seal" aria-hidden="true">
+          <span class="wax-seal-monogram" id="waxMonogram">L &amp; Y</span>
+        </div>
+      </div>
+
+      <form id="unlockForm" class="unlock-form" autocomplete="off">
+        <div class="passcode-input-wrap">
+          <input
+            id="passcodeInput"
+            type="password"
+            inputmode="numeric"
+            placeholder="输入专属密码开启"
+            aria-label="专属访问密码"
+            required
+          />
+          <button type="submit" class="btn-unlock">开启回忆</button>
+        </div>
+        <p id="gateHint" class="gate-hint">默认初始密码：5201314（进入后可在设置中修改为你们的纪念日）</p>
+        <p id="gateError" class="gate-error" role="alert"></p>
+      </form>
+    </div>
+
+    <!-- Cinematic Epigraph Shown During Curtain Reveal -->
+    <div id="openingEpigraph" class="opening-epigraph" aria-hidden="true">
+      <div class="epigraph-line" id="epigraphNames"></div>
+      <div class="epigraph-quote" id="epigraphQuote"></div>
+      <div class="epigraph-date" id="epigraphDays"></div>
+    </div>
+  </section>
+
+  <!-- ================= MAIN APPLICATION SHELL ================= -->
+  <div id="appShell" class="app-shell is-hidden">
+    <!-- Top Editorial Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#home" class="brand" data-nav="home">
+          <span class="brand-dot"></span>
+          <span id="navBrandText" class="brand-name">我们的日常</span>
+        </a>
+
+        <nav class="main-nav" aria-label="主导航">
+          <button class="nav-link is-active" data-tab="home">总览</button>
+          <button class="nav-link" data-tab="mood">心情手账</button>
+          <button class="nav-link" data-tab="diary">时光日记</button>
+          <button class="nav-link" data-tab="gallery">拍立得相册</button>
+          <button class="nav-link" data-tab="wishes">100 件小事</button>
+          <button class="nav-link" data-tab="capsules">悄悄话</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <!-- Vinyl Ambient Music Player Widget -->
+          <div class="music-widget" id="musicWidget">
+            <button id="musicToggleBtn" class="vinyl-btn" title="播放/暂停背景音乐" aria-label="播放或暂停背景音乐">
+              <span class="vinyl-disc" id="vinylDisc">
+                <span class="vinyl-center"></span>
+              </span>
+            </button>
+            <div class="music-meta">
+              <span id="musicTrackName" class="music-track">温柔钢琴 · 轻音乐</span>
+              <div class="music-controls-mini">
+                <button id="musicNextBtn" class="mini-icon-btn" title="切换曲目">换曲</button>
+                <label class="mini-icon-btn" title="上传本地 MP3 音乐">
+                  传歌
+                  <input id="musicUploadInput" type="file" accept="audio/*" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <button id="syncNowBtn" class="icon-pill" title="立即从云端同步另一半的最新动态">同步</button>
+          <button id="replayIntroBtn" class="icon-pill" title="重播开场动画">重播开场</button>
+          <button id="openSettingsBtn" class="icon-pill" title="偏好与密码设置">设置</button>
+          <button id="lockAppBtn" class="icon-pill icon-pill-subtle" title="锁定私密空间">锁屏</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- ==================== TAB 1: HOME OVERVIEW ==================== -->
+      <section id="tab-home" class="tab-panel is-active">
+        <!-- Editorial Hero Cover -->
+        <div class="hero-card">
+          <div class="hero-left">
+            <div class="hero-kicker">OUR QUIET ARCHIVE</div>
+            <h2 id="heroCoupleTitle" class="hero-title">林屿 &amp; 苏晚</h2>
+            <p id="heroSignature" class="hero-quote">“世间万物皆苦，你明目张胆的偏爱就是救赎。”</p>
+            <div class="hero-meta-row">
+              <span class="meta-chip" id="heroSinceChip">相恋始于 2024.05.20</span>
+              <button class="text-link-btn" id="heroQuickDiaryBtn">+ 记录今天</button>
+            </div>
+          </div>
+
+          <div class="hero-counter-box">
+            <div class="counter-label">我们已经在一起</div>
+            <div class="counter-days-row">
+              <span id="counterDays" class="counter-days-num">0</span>
+              <span class="counter-days-unit">天</span>
+            </div>
+            <div id="counterHMS" class="counter-hms">00 时 00 分 00 秒</div>
+          </div>
+        </div>
+
+        <!-- Today's Quiet Status & Couple Micro-Interactions -->
+        <div class="couple-pulse-grid">
+          <div class="pulse-card" id="homeTodayMoodCard">
+            <div class="pulse-head">
+              <div>
+                <div class="pulse-kicker">TODAY'S MOOD &amp; NEEDS</div>
+                <h3 class="pulse-title">今日双人情绪电波</h3>
+              </div>
+              <button class="btn-outline" data-jump="mood">去记录心情</button>
+            </div>
+            <div id="homeTodayMoodBody" class="today-mood-pair"></div>
+          </div>
+
+          <div class="pulse-card pulse-interactive">
+            <div class="pulse-head">
+              <div>
+                <div class="pulse-kicker">DAILY PROMPT &amp; MISS YOU</div>
+                <h3 class="pulse-title">每日一问 · 思念按钮</h3>
+              </div>
+              <button id="missYouBtn" class="btn-miss-you">♡ 想你了 <span id="missYouCount">0</span></button>
+            </div>
+            <div class="daily-prompt-box">
+              <p id="dailyPromptText" class="daily-prompt-text"></p>
+              <div class="daily-prompt-actions">
+                <button id="nextPromptBtn" class="action-link">换一个问题 ↻</button>
+                <button id="answerPromptBtn" class="text-link-btn">写进今天日记 →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Couple Real-time Location & Distance Card -->
+        <div class="location-card">
+          <div class="pulse-head">
+            <div>
+              <div class="pulse-kicker">LOCATION &amp; DISTANCE</div>
+              <h3 class="pulse-title">此刻位置与距离 · <span id="coupleDistanceText" class="distance-highlight">等待双方定位</span></h3>
+            </div>
+            <div class="loc-actions-row">
+              <div class="person-switch person-switch-sm" id="locPersonSwitch">
+                <button class="person-btn is-active" data-loc-person="boy" id="locBtnBoy">他</button>
+                <button class="person-btn" data-loc-person="girl" id="locBtnGirl">她</button>
+              </div>
+              <button id="locateMeBtn" class="btn-primary btn-sm">📍 更新我的位置</button>
+            </div>
+          </div>
+
+          <div id="coupleLocationPair" class="today-mood-pair"></div>
+
+          <div class="loc-footer-bar">
+            <span id="footprintSummary" class="small-muted">已点亮 0 个恋爱足迹</span>
+            <div class="loc-footer-btns">
+              <button id="manualLocBtn" class="action-link">手动填写位置</button>
+              <button id="openFootprintsBtn" class="text-link-btn">查看恋爱足迹 →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Important Anniversaries Countdown -->
+        <div class="section-block">
+          <div class="section-head">
+            <div>
+              <h3 class="section-title">纪念日倒计时</h3>
+              <p class="section-sub">把期待的日子都圈在日历里</p>
+            </div>
+            <button id="addAnniversaryBtn" class="btn-outline">+ 添加纪念日</button>
+          </div>
+          <div id="anniversaryGrid" class="anniversary-grid"></div>
+        </div>
+
+        <!-- Home Dual Preview: Recent Diaries & Latest Polaroids -->
+        <div class="home-split">
+          <div class="section-block">
+            <div class="section-head">
+              <div>
+                <h3 class="section-title">最近记录</h3>
+                <p class="section-sub">定格在时间里的琐碎温柔</p>
+              </div>
+              <button class="text-link-btn" data-jump="diary">查看全部 →</button>
+            </div>
+            <div id="homeRecentDiary" class="recent-diary-list"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div>
+                <h3 class="section-title">拍立得精选</h3>
+                <p class="section-sub">相册里的最新瞬间</p>
+              </div>
+              <button class="text-link-btn" data-jump="gallery">进入相册 →</button>
+            </div>
+            <div id="homeRecentPhotos" class="home-polaroid-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 1.5: MOOD PIXEL JOURNAL ==================== -->
+      <section id="tab-mood" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">双人心情手账</h2>
+            <p class="page-sub">10 秒记录今日情绪、能量电量与「此刻需要」，汇成属于两人的双色情绪像素月历</p>
+          </div>
+          <div class="person-switch" id="moodPersonSwitch">
+            <button class="person-btn is-active" data-person="boy" id="moodBtnBoy">林屿</button>
+            <button class="person-btn" data-person="girl" id="moodBtnGirl">苏晚</button>
+          </div>
+        </div>
+
+        <!-- 10-Second Quick Mood Logger -->
+        <div class="mood-logger-card">
+          <div class="mood-logger-top">
+            <div>
+              <span class="pulse-kicker">QUICK CHECK-IN</span>
+              <h3 id="moodLoggerHeading" class="mood-logger-title">为今天选一个情绪色块</h3>
+            </div>
+            <input id="moodLogDate" type="date" class="mood-date-picker" />
+          </div>
+
+          <div id="moodPalettePicker" class="mood-palette-picker"></div>
+
+          <div class="mood-sub-grid">
+            <div class="mood-sub-box">
+              <span class="mood-sub-label">今日能量电量</span>
+              <div id="energyPicker" class="energy-picker"></div>
+            </div>
+            <div class="mood-sub-box">
+              <span class="mood-sub-label">此刻最需要什么（不用猜，温柔告诉对方）</span>
+              <div id="needPicker" class="need-picker"></div>
+            </div>
+          </div>
+
+          <div class="mood-note-row">
+            <input id="moodNoteInput" type="text" class="mood-note-input" placeholder="写一句今天的碎碎念（可选，比如：今天加班有点累，想喝热奶茶）" />
+            <button id="saveMoodBtn" class="btn-primary">保存今日心情</button>
+          </div>
+        </div>
+
+        <!-- Two-Tone Pixel Calendar + Stats -->
+        <div class="mood-main-split">
+          <div class="mood-calendar-card">
+            <div class="cal-header">
+              <button id="calPrevBtn" class="icon-pill" aria-label="上个月">‹</button>
+              <div class="cal-title-wrap">
+                <h3 id="calMonthTitle" class="cal-month-title">2026 年 12 月</h3>
+                <span class="cal-legend">左格：<span id="calLegendBoy">他</span> · 右格：<span id="calLegendGirl">她</span></span>
+              </div>
+              <button id="calNextBtn" class="icon-pill" aria-label="下个月">›</button>
+            </div>
+            <div class="cal-weekdays">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div id="moodPixelGrid" class="mood-pixel-grid"></div>
+          </div>
+
+          <div class="mood-side-col">
+            <div class="mood-detail-card">
+              <div class="pulse-kicker">DAY INSPECTOR</div>
+              <h3 id="selectedDayTitle" class="mood-detail-title">当日双人情绪</h3>
+              <div id="selectedDayBody" class="selected-day-body"></div>
+            </div>
+
+            <div class="mood-stats-card">
+              <div class="pulse-kicker">MONTHLY INSIGHTS</div>
+              <h3 class="mood-detail-title">本月情绪色谱</h3>
+              <div id="moodStatsBody" class="mood-stats-body"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: TIMELINE DIARY ==================== -->
+      <section id="tab-diary" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">时光轴日记</h2>
+            <p class="page-sub">一起吃过的饭、吹过的晚风、走过的路，都值得被写下来</p>
+          </div>
+          <button id="newDiaryBtn" class="btn-primary">+ 写一篇新日记</button>
+        </div>
+
+        <div class="filter-bar">
+          <div id="diaryTagFilters" class="tag-pills">
+            <button class="tag-pill is-active" data-tag="全部">全部</button>
+            <button class="tag-pill" data-tag="日常">日常</button>
+            <button class="tag-pill" data-tag="约会">约会</button>
+            <button class="tag-pill" data-tag="美食">美食</button>
+            <button class="tag-pill" data-tag="旅行">旅行</button>
+            <button class="tag-pill" data-tag="纪念日">纪念日</button>
+          </div>
+          <input id="diarySearchInput" type="search" class="search-input" placeholder="搜索日记关键词..." />
+        </div>
+
+        <div id="diaryTimeline" class="diary-timeline"></div>
+      </section>
+
+      <!-- ==================== TAB 3: POLAROID GALLERY ==================== -->
+      <section id="tab-gallery" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">拍立得相册墙</h2>
+            <p class="page-sub">每一张定格的照片，都是我们专属的胶片记忆</p>
+          </div>
+          <button id="newPhotoBtn" class="btn-primary">+ 上传拍立得照片</button>
+        </div>
+
+        <div id="polaroidWall" class="polaroid-wall"></div>
+      </section>
+
+      <!-- ==================== TAB 4: 100 WISHES ==================== -->
+      <section id="tab-wishes" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">情侣必做 100 件小事</h2>
+            <p class="page-sub">和喜欢的人一起，把清单上的每一件小事慢慢打勾</p>
+          </div>
+          <button id="newWishBtn" class="btn-primary">+ 添加心愿</button>
+        </div>
+
+        <div class="wish-progress-card">
+          <div class="wish-progress-top">
+            <span class="wish-progress-label">我们的浪漫进度</span>
+            <span id="wishProgressText" class="wish-progress-num">0 / 0 已完成</span>
+          </div>
+          <div class="wish-progress-track">
+            <div id="wishProgressFill" class="wish-progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div id="wishFilters" class="tag-pills">
+            <button class="tag-pill is-active" data-wish-filter="all">全部</button>
+            <button class="tag-pill" data-wish-filter="todo">待解锁</button>
+            <button class="tag-pill" data-wish-filter="done">已完成</button>
+          </div>
+        </div>
+
+        <div id="wishGrid" class="wish-grid"></div>
+      </section>
+
+      <!-- ==================== TAB 5: WHISPER CAPSULES ==================== -->
+      <section id="tab-capsules" class="tab-panel">
+        <div class="page-header">
+          <div>
+            <h2 class="page-title">悄悄话与时间胶囊</h2>
+            <p class="page-sub">写给此刻的彼此，或者封存一封给未来某天拆开的信</p>
+          </div>
+          <button id="newCapsuleBtn" class="btn-primary">+ 写一封悄悄话</button>
+        </div>
+
+        <div id="capsuleGrid" class="capsule-grid"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span id="footerNote">Made with quiet love · 云端私密同步 · 可添加到手机桌面作为 App 使用</span>
+    </footer>
+
+    <!-- Mobile App Native-Style Bottom Tab Bar -->
+    <nav class="mobile-tabbar" aria-label="手机底部导航">
+      <button class="mobile-tab is-active" data-tab="home">
+        <span class="mtab-ico">⌂</span>
+        <span class="mtab-lbl">总览</span>
+      </button>
+      <button class="mobile-tab" data-tab="mood">
+        <span class="mtab-ico">◐</span>
+        <span class="mtab-lbl">心情</span>
+      </button>
+      <button class="mobile-tab" data-tab="diary">
+        <span class="mtab-ico">✎</span>
+        <span class="mtab-lbl">日记</span>
+      </button>
+      <button class="mobile-tab" data-tab="gallery">
+        <span class="mtab-ico">▢</span>
+        <span class="mtab-lbl">相册</span>
+      </button>
+      <button class="mobile-tab" data-tab="wishes">
+        <span class="mtab-ico">✓</span>
+        <span class="mtab-lbl">心愿</span>
+      </button>
+      <button class="mobile-tab" data-tab="capsules">
+        <span class="mtab-ico">✉</span>
+        <span class="mtab-lbl">胶囊</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+  <!-- 1. Diary Editor Modal -->
+  <div id="diaryModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3 id="diaryModalTitle">写一篇新日记</h3>
+        <button class="modal-close" data-close="diaryModal" aria-label="关闭">×</button>
+      </div>
+      <form id="diaryForm" class="modal-form">
+        <input type="hidden" id="diaryEditId" />
+        <div class="form-row-2">
+          <label class="field">
+            <span>标题</span>
+            <input id="diaryTitleInput" type="text" placeholder="例如：雨后的热拿铁与散步" required />
+          </label>
+          <label class="field">
+            <span>日期</span>
+            <input id="diaryDateInput" type="date" required />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>分类标签</span>
+            <select id="diaryTagInput">
+              <option value="日常">日常</option>
+              <option value="约会">约会</option>
+              <option value="美食">美食</option>
+              <option value="旅行">旅行</option>
+              <option value="纪念日">纪念日</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>心情 / 天气</span>
+            <select id="diaryMoodInput">
+              <option value="☀️ 晴朗温柔">☀️ 晴朗温柔</option>
+              <option value="🌧️ 细雨微凉">🌧️ 细雨微凉</option>
+              <option value="🌙 晚风浪漫">🌙 晚风浪漫</option>
+              <option value="🍰 甜甜开心">🍰 甜甜开心</option>
+              <option value="🫧 平静治愈">🫧 平静治愈</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>所在地点（可选，点右侧一键获取定位）</span>
+          <div class="diary-loc-row">
+            <input id="diaryLocationInput" type="text" placeholder="例如：西湖边 · 傍晚散步" />
+            <button type="button" id="diaryLocateBtn" class="btn-outline">📍 定位</button>
+          </div>
+        </label>
+        <label class="field">
+          <span>正文内容</span>
+          <textarea id="diaryContentInput" rows="5" placeholder="记下今天的小确幸、对话或心事..." required></textarea>
+        </label>
+        <label class="field">
+          <span>添加照片（可选，支持多选，自动轻量化压缩）</span>
+          <input id="diaryPhotosInput" type="file" accept="image/*" multiple />
+          <div id="diaryPhotoPreview" class="upload-preview-row"></div>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" data-close="diaryModal">取消</button>
+          <button type="submit" class="btn-primary">保存日记</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Polaroid Upload Modal -->
+  <div id="photoModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>上传拍立得照片</h3>
+        <button class="modal-close" data-close="photoModal" aria-label="关闭">×</button>
+      </div>
+      <form id="photoForm" class="modal-form">
+        <label class="field">
+          <span>选择照片</span>
+          <input id="polaroidFileInput" type="file" accept="image/*" required />
+        </label>
+        <label class="field">
+          <span>拍立得手写短句</span>
+          <input id="polaroidCaptionInput" type="text" placeholder="例如：海边的风和你的笑" required />
+        </label>
+        <label class="field">
+          <span>拍摄日期</span>
+          <input id="polaroidDateInput" type="date" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" data-close="photoModal">取消</button>
+          <button type="submit" class="btn-primary">存入相册</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Anniversary Modal -->
+  <div id="anniversaryModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>添加重要纪念日</h3>
+        <button class="modal-close" data-close="anniversaryModal" aria-label="关闭">×</button>
+      </div>
+      <form id="anniversaryForm" class="modal-form">
+        <label class="field">
+          <span>纪念日名称</span>
+          <input id="annivNameInput" type="text" placeholder="例如：她的生日 / 相恋周年" required />
+        </label>
+        <label class="field">
+          <span>日期（每年循环计算倒计时）</span>
+          <input id="annivDateInput" type="date" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" data-close="anniversaryModal">取消</button>
+          <button type="submit" class="btn-primary">保存纪念日</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Wish Modal (Add or Check-in Note) -->
+  <div id="wishModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="wishModalTitle">添加新的心愿</h3>
+        <button class="modal-close" data-close="wishModal" aria-label="关闭">×</button>
+      </div>
+      <form id="wishForm" class="modal-form">
+        <input type="hidden" id="wishEditId" />
+        <label class="field">
+          <span>想一起做的小事</span>
+          <input id="wishTextInput" type="text" placeholder="例如：一起看一次冬天的日出" required />
+        </label>
+        <label class="field">
+          <span>打卡感想（完成时可填写）</span>
+          <textarea id="wishNoteInput" rows="3" placeholder="写下完成这件事时的心情..."></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" data-close="wishModal">取消</button>
+          <button type="submit" class="btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Whisper Capsule Modal -->
+  <div id="capsuleModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>写一封悄悄话 / 时间胶囊</h3>
+        <button class="modal-close" data-close="capsuleModal" aria-label="关闭">×</button>
+      </div>
+      <form id="capsuleForm" class="modal-form">
+        <div class="form-row-2">
+          <label class="field">
+            <span>署名</span>
+            <input id="capsuleAuthorInput" type="text" placeholder="例如：你的男孩" required />
+          </label>
+          <label class="field">
+            <span>拆封日期（留空则立即可读）</span>
+            <input id="capsuleUnlockDateInput" type="date" />
+          </label>
+        </div>
+        <label class="field">
+          <span>想对 TA 说的话</span>
+          <textarea id="capsuleContentInput" rows="5" placeholder="把平时不好意思当面说的话写在这里..." required></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" data-close="capsuleModal">取消</button>
+          <button type="submit" class="btn-primary">封存投递</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Settings & Backup Modal -->
+  <div id="settingsModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>专属空间设置</h3>
+        <button class="modal-close" data-close="settingsModal" aria-label="关闭">×</button>
+      </div>
+      <form id="settingsForm" class="modal-form">
+        <div class="form-row-2">
+          <label class="field">
+            <span>他的名字</span>
+            <input id="setBoyName" type="text" required />
+          </label>
+          <label class="field">
+            <span>她的名字</span>
+            <input id="setGirlName" type="text" required />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span>在一起的起始日期</span>
+            <input id="setStartDate" type="date" required />
+          </label>
+          <label class="field">
+            <span>私密访问密码</span>
+            <input id="setPasscode" type="text" placeholder="设置你们的专属密码" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>首页与开场动画寄语</span>
+          <input id="setQuote" type="text" required />
+        </label>
+        <div class="settings-backup-box">
+          <div>
+            <strong>回忆数据备份与迁移</strong>
+            <p class="small-muted">所有日记、照片、心愿与悄悄话均保存在当前浏览器本地，建议定期导出 JSON 文件备份或发给另一半导入同步。</p>
+          </div>
+          <div class="backup-btn-row">
+            <button type="button" id="exportDataBtn" class="btn-outline">导出全部回忆 (.json)</button>
+            <label class="btn-outline" style="cursor: pointer;">
+              导入回忆备份
+              <input id="importDataInput" type="file" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" data-close="settingsModal">取消</button>
+          <button type="submit" class="btn-primary">保存设置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6.5 Footprints & Manual Location Modal -->
+  <div id="footprintModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>我们的恋爱足迹</h3>
+        <button class="modal-close" data-close="footprintModal" aria-label="关闭">×</button>
+      </div>
+      <form id="footprintForm" class="modal-form" style="margin-bottom: 18px;">
+        <div class="form-row-2">
+          <label class="field">
+            <span>地点名称</span>
+            <input id="fpPlaceInput" type="text" placeholder="例如：青岛 · 小麦岛海边" required />
+          </label>
+          <label class="field">
+            <span>打卡日期</span>
+            <input id="fpDateInput" type="date" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>当时的小记忆</span>
+          <input id="fpNoteInput" type="text" placeholder="写一句关于这个地方的回忆..." />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="fpUseCurrentBtn" class="btn-outline">📍 填入当前定位</button>
+          <button type="submit" class="btn-primary">点亮足迹</button>
+        </div>
+      </form>
+      <div id="footprintList" class="footprint-list"></div>
+    </div>
+  </div>
+
+  <!-- 7. Photo Lightbox Modal -->
+  <div id="lightboxModal" class="lightbox-backdrop" aria-hidden="true">
+    <button class="lightbox-close" id="lightboxClose" aria-label="关闭预览">×</button>
+    <button class="lightbox-nav lightbox-prev" id="lightboxPrev" aria-label="上一张">‹</button>
+    <div class="lightbox-stage">
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-caption-bar">
+        <span id="lightboxCaption"></span>
+        <span id="lightboxDate" class="mono-stamp"></span>
+      </div>
+    </div>
+    <button class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="下一张">›</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

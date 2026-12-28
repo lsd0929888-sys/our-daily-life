@@ -1,0 +1,18 @@
+{
+  "name": "我们的日常 · Private Journal",
+  "short_name": "我们的日常",
+  "description": "只属于两个人的暖白极简日常、双人心情手账、拍立得相册与悄悄话空间",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#FAF8F4",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
