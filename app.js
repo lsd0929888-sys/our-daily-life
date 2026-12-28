@@ -444,6 +444,8 @@
       const track = this.tracks[this.trackIndex];
       document.getElementById("musicTrackName").textContent = track.name;
       document.getElementById("vinylDisc").classList.add("is-playing");
+      const eq = document.getElementById("eqBars");
+      if (eq) eq.classList.add("is-playing");
 
       if (track.type === "custom" && this.customAudio) {
         this.customAudio.play().catch(() => {});
@@ -476,6 +478,8 @@
       this.isPlaying = false;
       this.stopInternal();
       document.getElementById("vinylDisc").classList.remove("is-playing");
+      const eq = document.getElementById("eqBars");
+      if (eq) eq.classList.remove("is-playing");
     },
 
     toggle() {
@@ -528,6 +532,10 @@
     document.getElementById("epigraphQuote").textContent = `“${quote}”`;
     const days = calcDaysTogether();
     document.getElementById("epigraphDays").textContent = `TOGETHER FOR ${days} DAYS`;
+    const gateDaysEl = document.getElementById("gateDaysPreview");
+    if (gateDaysEl) gateDaysEl.textContent = `OUR STORY · DAY ${days}`;
+    const gateYearEl = document.getElementById("gateIssueYear");
+    if (gateYearEl) gateYearEl.textContent = `EDITION ${new Date().getFullYear()}`;
   }
 
   function playOpeningSequence(startMusic = true) {
@@ -981,7 +989,37 @@
     document.getElementById("heroCoupleTitle").textContent = `${boyName} & ${girlName}`;
     document.getElementById("heroSignature").textContent = `“${quote}”`;
     document.getElementById("heroSinceChip").textContent = `相恋始于 ${startDate.replace(/-/g, ".")}`;
+    const issueEl = document.getElementById("heroIssueDate");
+    if (issueEl) issueEl.textContent = `EDITION ${new Date().getFullYear()}`;
+    renderHeroStatsRibbon();
     updateGateBranding();
+  }
+
+  function renderHeroStatsRibbon() {
+    const el = document.getElementById("heroStatsRibbon");
+    if (!el) return;
+    const diaryCount = (state.diaries || []).length;
+    const photoCount = collectAllPhotos().length;
+    const wishDone = (state.wishes || []).filter((w) => w.done).length;
+    const fpCount = (state.footprints || []).length;
+    el.innerHTML = `
+      <div class="hero-stat-pill" data-jump="diary" style="cursor:pointer;">
+        <span class="hero-stat-val">${diaryCount}</span>
+        <span class="hero-stat-lbl">篇时光日记</span>
+      </div>
+      <div class="hero-stat-pill" data-jump="gallery" style="cursor:pointer;">
+        <span class="hero-stat-val">${photoCount}</span>
+        <span class="hero-stat-lbl">张拍立得</span>
+      </div>
+      <div class="hero-stat-pill" data-jump="wishes" style="cursor:pointer;">
+        <span class="hero-stat-val">${wishDone}</span>
+        <span class="hero-stat-lbl">件已解锁心愿</span>
+      </div>
+      <div class="hero-stat-pill" id="heroStatFootprint" style="cursor:pointer;">
+        <span class="hero-stat-val">${fpCount}</span>
+        <span class="hero-stat-lbl">个恋爱足迹</span>
+      </div>
+    `;
   }
 
   function renderAnniversaries() {
@@ -1322,6 +1360,16 @@
       }
     });
 
+    document.getElementById("resetPasscodeBtn").addEventListener("click", () => {
+      if (confirm("将访问密码重置为默认的 5201314？（不会删除任何日记、照片或心情记录）")) {
+        state.settings.passcode = "5201314";
+        saveState();
+        document.getElementById("passcodeInput").value = "5201314";
+        document.getElementById("gateError").textContent = "";
+        showToast("密码已恢复为 5201314，点击「开启回忆」即可进入");
+      }
+    });
+
     // 2. Navigation (Desktop + Mobile Bottom Tab Bar)
     document.querySelectorAll(".nav-link, .mobile-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -1355,7 +1403,39 @@
       }
     });
 
-    // 4. Topbar actions
+    // 4. Topbar actions (Theme toggle, Replay, Lock, Settings)
+    const applyVisualTheme = (isCandle) => {
+      document.body.classList.toggle("theme-candle", isCandle);
+      const label = isCandle ? "☀ 晨光" : "☾ 夜读";
+      const btn = document.getElementById("themeToggleBtn");
+      if (btn) btn.textContent = label;
+      const gateBtn = document.getElementById("gateThemeToggle");
+      if (gateBtn) gateBtn.textContent = label;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", isCandle ? "#161412" : "#FAF8F4");
+      try { localStorage.setItem("our_daily_life_theme", isCandle ? "candle" : "paper"); } catch {}
+    };
+    try {
+      if (localStorage.getItem("our_daily_life_theme") === "candle") applyVisualTheme(true);
+    } catch {}
+
+    const onToggleTheme = () => {
+      const next = !document.body.classList.contains("theme-candle");
+      applyVisualTheme(next);
+      showToast(next ? "已切换为「法式烛光 · 黑金夜读」模式" : "已切换为「晨光奶油 · 杂志宣纸」模式");
+    };
+    document.getElementById("themeToggleBtn").addEventListener("click", onToggleTheme);
+    const gateThemeBtn = document.getElementById("gateThemeToggle");
+    if (gateThemeBtn) gateThemeBtn.addEventListener("click", onToggleTheme);
+
+    window.addEventListener("scroll", () => {
+      const bar = document.getElementById("scrollProgress");
+      if (!bar) return;
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+      bar.style.width = pct + "%";
+    }, { passive: true });
+
     document.getElementById("replayIntroBtn").addEventListener("click", () => {
       initPetals();
       drawPetals();
@@ -1830,6 +1910,17 @@
         state.anniversaries = state.anniversaries.filter((a) => a.id !== delAnniv.dataset.delAnniv);
         saveState();
         renderAnniversaries();
+        return;
+      }
+
+      const jumpTab = e.target.closest("[data-jump]");
+      if (jumpTab) {
+        switchTab(jumpTab.dataset.jump);
+        return;
+      }
+
+      if (e.target.closest("#heroStatFootprint")) {
+        document.getElementById("openFootprintsBtn").click();
         return;
       }
 

@@ -14,8 +14,10 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Subtle Paper Grain Overlay -->
+  <!-- Subtle Paper Grain & Ambient Silk Glow -->
   <div class="paper-grain" aria-hidden="true"></div>
+  <div class="ambient-aurora" aria-hidden="true"></div>
+  <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
 
   <!-- ================= PRIVATE PASSWORD GATE + CINEMATIC OPENING ================= -->
   <section id="gateOverlay" class="gate-overlay" aria-label="私密访问门">
@@ -25,13 +27,24 @@
     <div class="curtain curtain-left" aria-hidden="true"></div>
     <div class="curtain curtain-right" aria-hidden="true"></div>
 
-    <!-- Center Private Envelope Card -->
+    <!-- Gate Top-Right Theme Switch (Cohesive Suite) -->
+    <button type="button" id="gateThemeToggle" class="gate-theme-btn" title="切换晨光奶油 / 烛光黑金模式">☾ 夜读</button>
+
+    <!-- Center Luxury Editorial Letter Envelope Card -->
     <div id="gateCard" class="gate-card">
-      <div class="gate-eyebrow">PRIVATE ARCHIVE · ONLY FOR US</div>
+      <div class="gate-card-frame" aria-hidden="true"></div>
+
+      <div class="gate-header-bar">
+        <span>VOL. 01 · PRIVATE ARCHIVE</span>
+        <span id="gateIssueYear">EDITION 2026</span>
+      </div>
+
+      <div class="gate-eyebrow">ONLY FOR THE TWO OF US</div>
       <h1 id="gateTitle" class="gate-title">我们的日常</h1>
+      <div class="gate-divider" aria-hidden="true"></div>
       <p id="gateSubtitle" class="gate-subtitle">慢下来，把每一个寻常日子都珍藏</p>
 
-      <!-- Wax Seal Button / Emblem -->
+      <!-- Embossed Double-Ring Wax Seal -->
       <div class="wax-seal-wrap">
         <div id="waxSeal" class="wax-seal" aria-hidden="true">
           <span class="wax-seal-monogram" id="waxMonogram">L &amp; Y</span>
@@ -44,20 +57,26 @@
             id="passcodeInput"
             type="password"
             inputmode="numeric"
-            placeholder="输入专属密码开启"
+            placeholder="输入专属密码，启封回忆"
             aria-label="专属访问密码"
             required
           />
-          <button type="submit" class="btn-unlock">开启回忆</button>
+          <button type="submit" class="btn-unlock">启封回忆</button>
         </div>
-        <p id="gateHint" class="gate-hint">默认初始密码：5201314（进入后可在设置中修改为你们的纪念日）</p>
         <p id="gateError" class="gate-error" role="alert"></p>
       </form>
+
+      <div class="gate-footer-bar">
+        <span id="gateDaysPreview" class="mono-stamp">TOGETHER · DAY 0</span>
+        <button type="button" id="resetPasscodeBtn" class="gate-reset-link">恢复默认密码</button>
+      </div>
     </div>
 
     <!-- Cinematic Epigraph Shown During Curtain Reveal -->
     <div id="openingEpigraph" class="opening-epigraph" aria-hidden="true">
+      <div class="epigraph-kicker">A PRIVATE EDITION · CRAFTED WITH LOVE</div>
       <div class="epigraph-line" id="epigraphNames"></div>
+      <div class="epigraph-rule"></div>
       <div class="epigraph-quote" id="epigraphQuote"></div>
       <div class="epigraph-date" id="epigraphDays"></div>
     </div>
@@ -91,7 +110,12 @@
               </span>
             </button>
             <div class="music-meta">
-              <span id="musicTrackName" class="music-track">温柔钢琴 · 轻音乐</span>
+              <div class="music-title-line">
+                <span id="musicTrackName" class="music-track">温柔钢琴 · 轻音乐</span>
+                <span class="eq-bars" id="eqBars" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+              </div>
               <div class="music-controls-mini">
                 <button id="musicNextBtn" class="mini-icon-btn" title="切换曲目">换曲</button>
                 <label class="mini-icon-btn" title="上传本地 MP3 音乐">
@@ -102,6 +126,7 @@
             </div>
           </div>
 
+          <button id="themeToggleBtn" class="icon-pill" title="切换晨光奶油 / 烛光夜读主题">☾ 夜读</button>
           <button id="syncNowBtn" class="icon-pill" title="立即从云端同步另一半的最新动态">同步</button>
           <button id="replayIntroBtn" class="icon-pill" title="重播开场动画">重播开场</button>
           <button id="openSettingsBtn" class="icon-pill" title="偏好与密码设置">设置</button>
@@ -113,26 +138,35 @@
     <main class="main-container">
       <!-- ==================== TAB 1: HOME OVERVIEW ==================== -->
       <section id="tab-home" class="tab-panel is-active">
-        <!-- Editorial Hero Cover -->
+        <!-- Editorial Luxury Magazine Hero Cover -->
         <div class="hero-card">
-          <div class="hero-left">
-            <div class="hero-kicker">OUR QUIET ARCHIVE</div>
-            <h2 id="heroCoupleTitle" class="hero-title">林屿 &amp; 苏晚</h2>
-            <p id="heroSignature" class="hero-quote">“世间万物皆苦，你明目张胆的偏爱就是救赎。”</p>
-            <div class="hero-meta-row">
-              <span class="meta-chip" id="heroSinceChip">相恋始于 2024.05.20</span>
-              <button class="text-link-btn" id="heroQuickDiaryBtn">+ 记录今天</button>
+          <div class="hero-corner-top">
+            <span>VOL. 01 · PRIVATE ARCHIVE</span>
+            <span id="heroIssueDate">EDITION 2026</span>
+          </div>
+          <div class="hero-grid-inner">
+            <div class="hero-left">
+              <div class="hero-kicker">OUR QUIET ARCHIVE</div>
+              <h2 id="heroCoupleTitle" class="hero-title">林屿 &amp; 苏晚</h2>
+              <p id="heroSignature" class="hero-quote">“世间万物皆苦，你明目张胆的偏爱就是救赎。”</p>
+              <div class="hero-meta-row">
+                <span class="meta-chip" id="heroSinceChip">相恋始于 2024.05.20</span>
+                <button class="text-link-btn" id="heroQuickDiaryBtn">+ 记录今天</button>
+              </div>
+            </div>
+
+            <div class="hero-counter-box">
+              <div class="counter-label">我们已经在一起</div>
+              <div class="counter-days-row">
+                <span id="counterDays" class="counter-days-num">0</span>
+                <span class="counter-days-unit">天</span>
+              </div>
+              <div id="counterHMS" class="counter-hms">00 时 00 分 00 秒</div>
             </div>
           </div>
 
-          <div class="hero-counter-box">
-            <div class="counter-label">我们已经在一起</div>
-            <div class="counter-days-row">
-              <span id="counterDays" class="counter-days-num">0</span>
-              <span class="counter-days-unit">天</span>
-            </div>
-            <div id="counterHMS" class="counter-hms">00 时 00 分 00 秒</div>
-          </div>
+          <!-- Live Relationship Milestone Ribbon -->
+          <div id="heroStatsRibbon" class="hero-stats-ribbon"></div>
         </div>
 
         <!-- Today's Quiet Status & Couple Micro-Interactions -->
