@@ -68,16 +68,16 @@
 
   const DEFAULT_STATE = {
     settings: {
-      boyName: "林屿",
-      girlName: "苏晚",
-      startDate: "2024-05-20",
+      boyName: "Da",
+      girlName: "Anria",
+      startDate: "2021-12-18",
       passcode: "5201314",
       quote: "慢下来，把每一个寻常日子都珍藏。"
     },
-    missYouCount: 18,
+    missYouCount: 0,
+    hiddenBuiltinTracks: [],
     neteaseTracks: [
-      { id: "ne1", kind: "song", neteaseId: "186016", title: "晴天 · 周杰伦（示例单曲）" },
-      { id: "ne2", kind: "song", neteaseId: "28949444", title: "告白气球 / 温柔晚风（点击可切换或粘贴你们的歌）" }
+      { id: "ne1", kind: "song", neteaseId: "186016", title: "晴天 · 周杰伦（可删除）" }
     ],
     activeNeteaseId: "ne1",
     locations: {
@@ -454,21 +454,61 @@
     },
 
     syncVisuals() {
-      const track = this.tracks[this.trackIndex] || this.tracks[0];
+      const visibleTracks = this.getVisibleTracks();
+      if (this.trackIndex >= visibleTracks.length) this.trackIndex = 0;
+      const track = visibleTracks[this.trackIndex];
       const nameEl = document.getElementById("musicTrackName");
-      if (nameEl) nameEl.textContent = track.name;
+      if (nameEl) nameEl.textContent = track ? track.name : "暂无曲目 · 点击音乐盒";
       const titleEl = document.getElementById("drawerTrackTitle");
-      if (titleEl) titleEl.textContent = track.name;
+      if (titleEl) titleEl.textContent = track ? track.name : "列表为空，可上传 MP3 或切到网易云";
       const subEl = document.getElementById("drawerTrackSub");
-      if (subEl) subEl.textContent = track.type === "custom" ? "本地上传音频 · 支持拖拽进度" : "内置氛围轻音乐 · 随时离线播放";
+      if (subEl) subEl.textContent = !track ? "点击下方上传本地音乐或恢复内置轻音乐" : (track.type === "custom" ? "本地上传音频 · 支持拖拽进度" : "内置氛围轻音乐 · 随时离线播放");
 
       ["vinylDisc", "eqBars", "bigVinylDisc", "tonearm"].forEach((id) => {
         const el = document.getElementById(id);
-        if (el) el.classList.toggle("is-playing", this.isPlaying);
+        if (el) el.classList.toggle("is-playing", this.isPlaying && !!track);
       });
       const playBtn = document.getElementById("drawerPlayBtn");
-      if (playBtn) playBtn.textContent = this.isPlaying ? "❚❚" : "▶";
+      if (playBtn) playBtn.textContent = (this.isPlaying && track) ? "❚❚" : "▶";
       renderTurntableTrackList();
+    },
+
+    getVisibleTracks() {
+      const hidden = state.hiddenBuiltinTracks || [];
+      return this.tracks.filter((t) => t.type !== "synth" || !hidden.includes(t.name));
+    },
+
+    removeTrack(visibleIdx) {
+      const visible = this.getVisibleTracks();
+      const target = visible[visibleIdx];
+      if (!target) return;
+      const wasPlayingThis = this.isPlaying && visibleIdx === this.trackIndex;
+      if (target.type === "synth") {
+        if (!state.hiddenBuiltinTracks) state.hiddenBuiltinTracks = [];
+        if (!state.hiddenBuiltinTracks.includes(target.name)) {
+          state.hiddenBuiltinTracks.push(target.name);
+        }
+        saveState();
+      } else {
+        const rawIdx = this.tracks.indexOf(target);
+        if (rawIdx >= 0) {
+          if (target.url) URL.revokeObjectURL(target.url);
+          this.tracks.splice(rawIdx, 1);
+        }
+      }
+      if (wasPlayingThis) this.pause();
+      if (this.trackIndex >= this.getVisibleTracks().length) {
+        this.trackIndex = Math.max(0, this.getVisibleTracks().length - 1);
+      }
+      this.syncVisuals();
+      showToast(`已删除「${target.name}」`);
+    },
+
+    restoreBuiltinTracks() {
+      state.hiddenBuiltinTracks = [];
+      saveState();
+      this.syncVisuals();
+      showToast("已恢复内置轻音乐");
     },
 
     playNote(freq, wave) {
@@ -505,8 +545,16 @@
 
     start() {
       this.stopInternal();
+      const visible = this.getVisibleTracks();
+      if (!visible.length) {
+        this.isPlaying = false;
+        this.syncVisuals();
+        showToast("当前曲目列表为空，请上传 MP3 或切到网易云播放");
+        return;
+      }
+      if (this.trackIndex >= visible.length) this.trackIndex = 0;
       this.isPlaying = true;
-      const track = this.tracks[this.trackIndex];
+      const track = visible[this.trackIndex];
       this.syncVisuals();
 
       if (track.type === "custom" && track.url) {
@@ -583,19 +631,24 @@
     },
 
     next() {
-      this.trackIndex = (this.trackIndex + 1) % this.tracks.length;
+      const len = this.getVisibleTracks().length;
+      if (!len) return;
+      this.trackIndex = (this.trackIndex + 1) % len;
       if (this.isPlaying) this.start();
       else this.syncVisuals();
     },
 
     prev() {
-      this.trackIndex = (this.trackIndex - 1 + this.tracks.length) % this.tracks.length;
+      const len = this.getVisibleTracks().length;
+      if (!len) return;
+      this.trackIndex = (this.trackIndex - 1 + len) % len;
       if (this.isPlaying) this.start();
       else this.syncVisuals();
     },
 
     selectTrack(idx) {
-      if (idx >= 0 && idx < this.tracks.length) {
+      const len = this.getVisibleTracks().length;
+      if (idx >= 0 && idx < len) {
         this.trackIndex = idx;
         this.start();
       }
@@ -604,18 +657,14 @@
     loadCustomFiles(fileList) {
       const files = Array.from(fileList || []);
       if (!files.length) return;
-      let firstAddedIdx = -1;
       files.forEach((file) => {
         const url = URL.createObjectURL(file);
         const cleanName = file.name.replace(/\.[^.]+$/, "");
         this.tracks.push({ name: "♪ " + cleanName, type: "custom", url });
-        if (firstAddedIdx < 0) firstAddedIdx = this.tracks.length - 1;
       });
-      if (firstAddedIdx >= 0) {
-        this.trackIndex = firstAddedIdx;
-        this.start();
-        showToast(`已导入 ${files.length} 首本地歌曲`);
-      }
+      this.trackIndex = this.getVisibleTracks().length - files.length;
+      this.start();
+      showToast(`已导入 ${files.length} 首本地歌曲`);
     }
   };
 
@@ -832,7 +881,12 @@
       const g = state.settings.girlName || "A";
       monoEl.textContent = `${b[0]} & ${g[0]}`;
     }
-    el.innerHTML = MusicEngine.tracks
+    const visible = MusicEngine.getVisibleTracks();
+    if (!visible.length) {
+      el.innerHTML = `<div class="empty-state" style="padding:20px;">曲目列表已清空。<button type="button" class="text-link-btn" id="restoreBuiltinBtn" style="margin-left:8px;">恢复内置轻音乐</button></div>`;
+      return;
+    }
+    el.innerHTML = visible
       .map(
         (t, idx) => `
         <div class="turntable-track-item ${idx === MusicEngine.trackIndex ? "is-active" : ""}" data-select-track="${idx}">
@@ -840,7 +894,10 @@
             <span class="netease-badge">${t.type === "custom" ? "本地" : "内置"}</span>
             <span class="netease-title">${escapeHtml(t.name)}</span>
           </div>
-          <span class="mono-stamp">${idx === MusicEngine.trackIndex && MusicEngine.isPlaying ? "播放中" : "点播"}</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="mono-stamp">${idx === MusicEngine.trackIndex && MusicEngine.isPlaying ? "播放中" : "点播"}</span>
+            <button type="button" class="action-link" data-del-track="${idx}">删除</button>
+          </div>
         </div>
       `
       )
@@ -2349,6 +2406,18 @@
         return;
       }
 
+      const delTrack = e.target.closest("[data-del-track]");
+      if (delTrack) {
+        e.stopPropagation();
+        MusicEngine.removeTrack(Number(delTrack.dataset.delTrack));
+        return;
+      }
+
+      if (e.target.closest("#restoreBuiltinBtn")) {
+        MusicEngine.restoreBuiltinTracks();
+        return;
+      }
+
       const selTrack = e.target.closest("[data-select-track]");
       if (selTrack) {
         MusicEngine.selectTrack(Number(selTrack.dataset.selectTrack));
@@ -2384,13 +2453,27 @@
   }
 
   /* ============================================================
-     BOOTSTRAP + PWA SERVICE WORKER
+     BOOTSTRAP + CLOUD LOCK-SCREEN META + PWA SERVICE WORKER
      ============================================================ */
   initPetals();
   drawPetals();
   renderAll();
   bindEvents();
   setInterval(updateLiveCounter, 1000);
+
+  // Immediately hydrate lock screen names & days from cloud BEFORE unlocking
+  callSupabaseRpc("get_gate_meta", {})
+    .then((meta) => {
+      if (meta && meta.boyName) {
+        state.settings.boyName = meta.boyName;
+        state.settings.girlName = meta.girlName || state.settings.girlName;
+        if (meta.startDate) state.settings.startDate = meta.startDate;
+        if (meta.quote) state.settings.quote = meta.quote;
+        updateGateBranding();
+      }
+    })
+    .catch(() => {});
+
   setInterval(() => {
     if (document.visibilityState === "visible" && isCloudMode && activePasscode) {
       pullCloudState(true);
@@ -2398,6 +2481,8 @@
   }, 25000);
 
   if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").then((reg) => {
+      reg.update().catch(() => {});
+    }).catch(() => {});
   }
 })();

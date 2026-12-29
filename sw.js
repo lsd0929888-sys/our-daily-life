@@ -1,5 +1,5 @@
-const CACHE_NAME = "our-daily-life-v10";
-const SHELL_ASSETS = ["./", "./index.html", "./styles.css?v=10", "./app.js?v=10", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "our-daily-life-v11";
+const SHELL_ASSETS = ["./", "./index.html", "./styles.css?v=11", "./app.js?v=11", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_ASSETS)).catch(() => {}));
