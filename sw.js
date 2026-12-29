@@ -1,5 +1,5 @@
-const CACHE_NAME = "our-daily-life-v7";
-const SHELL_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "our-daily-life-v8";
+const SHELL_ASSETS = ["./", "./index.html", "./styles.css?v=8", "./app.js?v=8", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_ASSETS)).catch(() => {}));
@@ -15,23 +15,20 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
-// Cache-First (Stale-While-Revalidate) for instant 0ms App launch on Home Screen
+// Network-First so updates always arrive immediately, falling back to cache offline
 self.addEventListener("fetch", (e) => {
-  if (e.request.url.includes("/api/") || e.request.method !== "GET") {
+  if (e.request.url.includes("supabase.co") || e.request.method !== "GET") {
     return;
   }
   e.respondWith(
-    caches.match(e.request).then((cached) => {
-      const networkFetch = fetch(e.request)
-        .then((res) => {
-          if (res && res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(e.request, clone)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(e.request)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request))
   );
 });

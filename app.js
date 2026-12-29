@@ -228,12 +228,14 @@
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`
+        apikey: SUPABASE_KEY
       },
       body: JSON.stringify(params)
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      throw new Error(`HTTP ${res.status} ${txt}`);
+    }
     return await res.json();
   }
 
@@ -251,9 +253,11 @@
         const btn = document.getElementById("syncNowBtn");
         if (btn) btn.textContent = "已同步 ✓";
         setTimeout(() => { if (btn) btn.textContent = "同步"; }, 1800);
+      } else {
+        showToast("云端同步校验未通过，请重新锁屏输入密码");
       }
-    } catch {
-      // Offline fallback: localStorage already saved
+    } catch (err) {
+      showToast("云端暂未连上，已暂存本地");
     } finally {
       isPushingCloud = false;
     }
