@@ -75,6 +75,11 @@
       quote: "慢下来，把每一个寻常日子都珍藏。"
     },
     missYouCount: 18,
+    neteaseTracks: [
+      { id: "ne1", kind: "song", neteaseId: "186016", title: "晴天 · 周杰伦（示例单曲）" },
+      { id: "ne2", kind: "song", neteaseId: "28949444", title: "告白气球 / 温柔晚风（点击可切换或粘贴你们的歌）" }
+    ],
+    activeNeteaseId: "ne1",
     locations: {
       boy: { place: "城市街角 · 正在想你", lat: null, lng: null, updatedAt: "" },
       girl: { place: "温暖小屋 · 听歌发呆", lat: null, lng: null, updatedAt: "" }
@@ -391,6 +396,7 @@
     trackIndex: 0,
     timer: null,
     step: 0,
+    volume: 0.65,
     customAudio: null,
     customTrackName: "",
     tracks: [
@@ -399,7 +405,6 @@
         type: "synth",
         wave: "triangle",
         tempoMs: 760,
-        // Fmaj7 -> Cmaj9 -> Dm7 -> Bbmaj7
         notes: [
           349.23, 440.0, 523.25, 659.25,
           261.63, 392.0, 493.88, 587.33,
@@ -418,6 +423,18 @@
           440.0, 523.25, 659.25, 523.25,
           392.0, 493.88, 587.33, 659.25
         ]
+      },
+      {
+        name: "雨夜吉他 · 轻柔分解",
+        type: "synth",
+        wave: "triangle",
+        tempoMs: 840,
+        notes: [
+          261.63, 329.63, 392.0, 493.88,
+          220.0, 329.63, 392.0, 440.0,
+          174.61, 261.63, 349.23, 440.0,
+          196.0, 293.66, 392.0, 493.88
+        ]
       }
     ],
 
@@ -429,6 +446,29 @@
       if (this.ctx.state === "suspended") {
         this.ctx.resume();
       }
+    },
+
+    setVolume(v) {
+      this.volume = Math.max(0, Math.min(1, v));
+      if (this.customAudio) this.customAudio.volume = this.volume;
+    },
+
+    syncVisuals() {
+      const track = this.tracks[this.trackIndex] || this.tracks[0];
+      const nameEl = document.getElementById("musicTrackName");
+      if (nameEl) nameEl.textContent = track.name;
+      const titleEl = document.getElementById("drawerTrackTitle");
+      if (titleEl) titleEl.textContent = track.name;
+      const subEl = document.getElementById("drawerTrackSub");
+      if (subEl) subEl.textContent = track.type === "custom" ? "本地上传音频 · 支持拖拽进度" : "内置氛围轻音乐 · 随时离线播放";
+
+      ["vinylDisc", "eqBars", "bigVinylDisc", "tonearm"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("is-playing", this.isPlaying);
+      });
+      const playBtn = document.getElementById("drawerPlayBtn");
+      if (playBtn) playBtn.textContent = this.isPlaying ? "❚❚" : "▶";
+      renderTurntableTrackList();
     },
 
     playNote(freq, wave) {
@@ -447,8 +487,9 @@
       filter.type = "lowpass";
       filter.frequency.setValueAtTime(1450, now);
 
+      const peak = Math.max(0.0002, 0.085 * this.volume);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.055, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(peak, now + 0.08);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
 
       osc.connect(filter);
@@ -466,16 +507,21 @@
       this.stopInternal();
       this.isPlaying = true;
       const track = this.tracks[this.trackIndex];
-      document.getElementById("musicTrackName").textContent = track.name;
-      document.getElementById("vinylDisc").classList.add("is-playing");
-      const eq = document.getElementById("eqBars");
-      if (eq) eq.classList.add("is-playing");
+      this.syncVisuals();
 
-      if (track.type === "custom" && this.customAudio) {
+      if (track.type === "custom" && track.url) {
+        if (!this.customAudio || this.customAudio.src !== track.url) {
+          this.customAudio = new Audio(track.url);
+          this.customAudio.loop = true;
+          this.customAudio.addEventListener("timeupdate", () => this.updateProgressUI());
+          this.customAudio.addEventListener("loadedmetadata", () => this.updateProgressUI());
+        }
+        this.customAudio.volume = this.volume;
         this.customAudio.play().catch(() => {});
         return;
       }
 
+      this.updateProgressUI();
       this.ensureContext();
       this.step = 0;
       const tick = () => {
@@ -486,6 +532,33 @@
       };
       tick();
       this.timer = setInterval(tick, track.tempoMs);
+    },
+
+    updateProgressUI() {
+      const curEl = document.getElementById("audioCurTime");
+      const durEl = document.getElementById("audioDurTime");
+      const slider = document.getElementById("audioSeekSlider");
+      const track = this.tracks[this.trackIndex];
+      if (!curEl || !durEl || !slider) return;
+      if (track && track.type === "custom" && this.customAudio && isFinite(this.customAudio.duration)) {
+        const cur = this.customAudio.currentTime || 0;
+        const dur = this.customAudio.duration || 1;
+        const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+        curEl.textContent = fmt(cur);
+        durEl.textContent = fmt(dur);
+        slider.value = Math.round((cur / dur) * 100);
+      } else {
+        curEl.textContent = this.isPlaying ? "♪" : "00:00";
+        durEl.textContent = "∞";
+        slider.value = 0;
+      }
+    },
+
+    seekToPercent(pct) {
+      const track = this.tracks[this.trackIndex];
+      if (track && track.type === "custom" && this.customAudio && isFinite(this.customAudio.duration)) {
+        this.customAudio.currentTime = (pct / 100) * this.customAudio.duration;
+      }
     },
 
     stopInternal() {
@@ -501,9 +574,7 @@
     pause() {
       this.isPlaying = false;
       this.stopInternal();
-      document.getElementById("vinylDisc").classList.remove("is-playing");
-      const eq = document.getElementById("eqBars");
-      if (eq) eq.classList.remove("is-playing");
+      this.syncVisuals();
     },
 
     toggle() {
@@ -514,32 +585,37 @@
     next() {
       this.trackIndex = (this.trackIndex + 1) % this.tracks.length;
       if (this.isPlaying) this.start();
-      else {
-        document.getElementById("musicTrackName").textContent = this.tracks[this.trackIndex].name;
+      else this.syncVisuals();
+    },
+
+    prev() {
+      this.trackIndex = (this.trackIndex - 1 + this.tracks.length) % this.tracks.length;
+      if (this.isPlaying) this.start();
+      else this.syncVisuals();
+    },
+
+    selectTrack(idx) {
+      if (idx >= 0 && idx < this.tracks.length) {
+        this.trackIndex = idx;
+        this.start();
       }
     },
 
-    loadCustomFile(file) {
-      const url = URL.createObjectURL(file);
-      if (this.customAudio) {
-        this.customAudio.pause();
-        URL.revokeObjectURL(this.customAudio.src);
+    loadCustomFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let firstAddedIdx = -1;
+      files.forEach((file) => {
+        const url = URL.createObjectURL(file);
+        const cleanName = file.name.replace(/\.[^.]+$/, "");
+        this.tracks.push({ name: "♪ " + cleanName, type: "custom", url });
+        if (firstAddedIdx < 0) firstAddedIdx = this.tracks.length - 1;
+      });
+      if (firstAddedIdx >= 0) {
+        this.trackIndex = firstAddedIdx;
+        this.start();
+        showToast(`已导入 ${files.length} 首本地歌曲`);
       }
-      this.customAudio = new Audio(url);
-      this.customAudio.loop = true;
-      this.customAudio.volume = 0.65;
-      const cleanName = file.name.replace(/\.[^.]+$/, "");
-      const existingIdx = this.tracks.findIndex((t) => t.type === "custom");
-      const customObj = { name: "♪ " + cleanName, type: "custom" };
-      if (existingIdx >= 0) {
-        this.tracks[existingIdx] = customObj;
-        this.trackIndex = existingIdx;
-      } else {
-        this.tracks.push(customObj);
-        this.trackIndex = this.tracks.length - 1;
-      }
-      this.start();
-      showToast("已加载专属背景音乐：" + cleanName);
     }
   };
 
@@ -560,6 +636,10 @@
     if (gateDaysEl) gateDaysEl.textContent = `OUR STORY · DAY ${days}`;
     const gateYearEl = document.getElementById("gateIssueYear");
     if (gateYearEl) gateYearEl.textContent = `EDITION ${new Date().getFullYear()}`;
+    const hr = new Date().getHours();
+    const greet = hr < 11 ? "早安，把今天的温柔也存起来 ☀" : hr < 18 ? "午后的风很温柔，欢迎回家 ☁" : "今晚月色真美，启封我们的日常 ☾";
+    const eyebrow = document.querySelector(".gate-eyebrow");
+    if (eyebrow) eyebrow.textContent = greet;
   }
 
   function playOpeningSequence(startMusic = true) {
@@ -648,6 +728,7 @@
      ============================================================ */
   function renderAll() {
     renderBranding();
+    renderFilmstrip();
     renderHomePulse();
     renderLocations();
     renderAnniversaries();
@@ -657,7 +738,113 @@
     renderPolaroidWall();
     renderWishes();
     renderCapsules();
+    renderNeteaseSection();
+    renderTurntableTrackList();
     updateLiveCounter();
+  }
+
+  /* ============================================================
+     NETEASE CLOUD MUSIC PARSER & JUKEBOX RENDERER
+     ============================================================ */
+  function parseNeteaseInput(rawInput, customTitle) {
+    const text = String(rawInput || "").trim();
+    if (!text) return null;
+
+    let kind = "song";
+    let neteaseId = "";
+
+    // Match playlist?id=123 or playlist/123
+    const plMatch = text.match(/playlist(?:\/|\?id=)(\d+)/i);
+    // Match song?id=123 or song/123
+    const songMatch = text.match(/song(?:\/|\?id=)(\d+)/i);
+    // Fallback: any id=123 or pure digits
+    const idMatch = text.match(/[?&]id=(\d+)/i) || text.match(/^(\d{5,15})$/);
+
+    if (plMatch) {
+      kind = "playlist";
+      neteaseId = plMatch[1];
+    } else if (songMatch) {
+      kind = "song";
+      neteaseId = songMatch[1];
+    } else if (idMatch) {
+      kind = "song";
+      neteaseId = idMatch[1];
+    } else {
+      return null;
+    }
+
+    let title = (customTitle || "").trim();
+    if (!title) {
+      const bookTitle = text.match(/《([^》]+)》/);
+      if (bookTitle) title = bookTitle[1];
+      else title = kind === "playlist" ? `网易云歌单 #${neteaseId}` : `网易云单曲 #${neteaseId}`;
+    }
+
+    return { id: "ne_" + Date.now(), kind, neteaseId, title };
+  }
+
+  function renderNeteaseSection() {
+    const list = state.neteaseTracks || [];
+    const active = list.find((t) => t.id === state.activeNeteaseId) || list[0];
+    const iframeWrap = document.getElementById("neteaseIframeWrap");
+    const listEl = document.getElementById("neteaseSavedList");
+    if (!iframeWrap || !listEl) return;
+
+    if (active) {
+      const typeCode = active.kind === "playlist" ? 0 : 2;
+      const height = active.kind === "playlist" ? 260 : 86;
+      const src = `https://music.163.com/outchain/player?type=${typeCode}&id=${encodeURIComponent(active.neteaseId)}&auto=0&height=${height - 20}`;
+      if (iframeWrap.dataset.currentSrc !== src) {
+        iframeWrap.dataset.currentSrc = src;
+        iframeWrap.innerHTML = `<iframe frameborder="no" border="0" marginwidth="0" marginheight="0" height="${height}" src="${src}"></iframe>`;
+      }
+    } else {
+      iframeWrap.dataset.currentSrc = "";
+      iframeWrap.innerHTML = `<p class="small-muted">在上方粘贴一首网易云歌曲或歌单链接，即可在这里直接播放。</p>`;
+    }
+
+    if (!list.length) {
+      listEl.innerHTML = `<div class="empty-state">还没有收藏网易云歌曲，快粘贴你们最爱的那一首吧。</div>`;
+      return;
+    }
+
+    listEl.innerHTML = list
+      .map(
+        (t) => `
+        <div class="netease-item ${active && active.id === t.id ? "is-active" : ""}" data-play-netease="${t.id}">
+          <div class="netease-item-main">
+            <span class="netease-badge">${t.kind === "playlist" ? "歌单" : "单曲"}</span>
+            <span class="netease-title">${escapeHtml(t.title)}</span>
+          </div>
+          <button type="button" class="action-link" data-del-netease="${t.id}">移除</button>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  function renderTurntableTrackList() {
+    const el = document.getElementById("turntableTrackList");
+    if (!el) return;
+    const monoEl = document.getElementById("bigVinylMonogram");
+    if (monoEl) {
+      const b = state.settings.boyName || "D";
+      const g = state.settings.girlName || "A";
+      monoEl.textContent = `${b[0]} & ${g[0]}`;
+    }
+    el.innerHTML = MusicEngine.tracks
+      .map(
+        (t, idx) => `
+        <div class="turntable-track-item ${idx === MusicEngine.trackIndex ? "is-active" : ""}" data-select-track="${idx}">
+          <div class="netease-item-main">
+            <span class="netease-badge">${t.type === "custom" ? "本地" : "内置"}</span>
+            <span class="netease-title">${escapeHtml(t.name)}</span>
+          </div>
+          <span class="mono-stamp">${idx === MusicEngine.trackIndex && MusicEngine.isPlaying ? "播放中" : "点播"}</span>
+        </div>
+      `
+      )
+      .join("");
   }
 
   /* ============================================================
@@ -1081,6 +1268,39 @@
     return all.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   }
 
+  function renderFilmstrip() {
+    const track = document.getElementById("filmstripTrack");
+    if (!track) return;
+    const all = collectAllPhotos();
+    if (!all.length) {
+      track.innerHTML = `<div class="empty-state" style="width:100%;">上传几张拍立得或日记照片后，这里会自动流动播放你们的光影胶片。</div>`;
+      track.style.animation = "none";
+      return;
+    }
+
+    // Repeat items until at least 6 frames per half, then duplicate 2x for seamless -50% infinite loop
+    const base = [];
+    while (base.length < Math.max(6, all.length)) {
+      all.forEach((p, idx) => base.push({ ...p, origIdx: idx }));
+    }
+    const doubled = [...base, ...base];
+
+    track.style.animation = "";
+    track.style.animationDuration = `${Math.max(22, base.length * 4.5)}s`;
+    track.innerHTML = doubled
+      .map(
+        (p) => `
+        <div class="film-frame" data-open-lightbox="${p.origIdx}">
+          <div class="film-sprockets" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="film-img-box"><img src="${p.src}" alt="${escapeHtml(p.caption)}" loading="lazy" /></div>
+          <div class="film-caption">${escapeHtml(p.caption || "美好瞬间")}</div>
+          <div class="film-date">${escapeHtml((p.date || "").replace(/-/g, "."))}</div>
+        </div>
+      `
+      )
+      .join("");
+  }
+
   function renderHomePreviews() {
     const recentDiaryEl = document.getElementById("homeRecentDiary");
     const sorted = [...state.diaries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
@@ -1410,14 +1630,73 @@
       switchTab("home");
     });
 
-    // 3. Music controls
+    // 3. Music controls & Jukebox Drawer + NetEase Cloud Music
     document.getElementById("musicToggleBtn").addEventListener("click", () => MusicEngine.toggle());
     document.getElementById("musicNextBtn").addEventListener("click", () => MusicEngine.next());
-    document.getElementById("musicUploadInput").addEventListener("change", (e) => {
-      if (e.target.files && e.target.files[0]) {
-        MusicEngine.loadCustomFile(e.target.files[0]);
+    document.getElementById("openMusicDrawerBtn").addEventListener("click", () => {
+      MusicEngine.syncVisuals();
+      renderNeteaseSection();
+      openModal("musicModal");
+    });
+
+    document.getElementById("musicModeTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".music-mode-btn");
+      if (!btn) return;
+      const mode = btn.dataset.musicMode;
+      document.querySelectorAll(".music-mode-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
+      document.getElementById("musicPanelNetease").classList.toggle("is-active", mode === "netease");
+      document.getElementById("musicPanelTurntable").classList.toggle("is-active", mode === "turntable");
+      if (mode === "netease" && MusicEngine.isPlaying) {
+        MusicEngine.pause();
       }
     });
+
+    document.getElementById("neteaseAddForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const linkVal = document.getElementById("neteaseLinkInput").value;
+      const titleVal = document.getElementById("neteaseTitleInput").value;
+      const parsed = parseNeteaseInput(linkVal, titleVal);
+      if (!parsed) {
+        showToast("没识别到网易云 ID，请直接粘贴网易云分享链接或数字 ID");
+        return;
+      }
+      if (!state.neteaseTracks) state.neteaseTracks = [];
+      state.neteaseTracks.unshift(parsed);
+      state.activeNeteaseId = parsed.id;
+      if (MusicEngine.isPlaying) MusicEngine.pause();
+      saveState();
+      renderNeteaseSection();
+      document.getElementById("neteaseAddForm").reset();
+      showToast(`已加入网易云「${parsed.title}」并同步到云端 ☁`);
+    });
+
+    document.getElementById("drawerPrevBtn").addEventListener("click", () => MusicEngine.prev());
+    document.getElementById("drawerPlayBtn").addEventListener("click", () => MusicEngine.toggle());
+    document.getElementById("drawerNextBtn").addEventListener("click", () => MusicEngine.next());
+    document.getElementById("audioSeekSlider").addEventListener("input", (e) => {
+      MusicEngine.seekToPercent(Number(e.target.value));
+    });
+    document.getElementById("audioVolumeSlider").addEventListener("input", (e) => {
+      const val = Number(e.target.value);
+      MusicEngine.setVolume(val / 100);
+      document.getElementById("audioVolumeVal").textContent = val + "%";
+    });
+    document.getElementById("musicUploadInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files.length) {
+        MusicEngine.loadCustomFiles(e.target.files);
+      }
+    });
+
+    // 3.5 Filmstrip play/pause toggle
+    const filmFlowBtn = document.getElementById("toggleFilmFlowBtn");
+    if (filmFlowBtn) {
+      filmFlowBtn.addEventListener("click", () => {
+        const track = document.getElementById("filmstripTrack");
+        if (!track) return;
+        const paused = track.classList.toggle("is-paused");
+        filmFlowBtn.textContent = paused ? "▶ 继续流动" : "❚❚ 暂停流动";
+      });
+    }
 
     // 4. Topbar actions (Theme toggle, Replay, Lock, Settings)
     const applyVisualTheme = (isCandle) => {
@@ -2045,6 +2324,34 @@
         saveState();
         renderLocations();
         showToast("已删除该条足迹");
+        return;
+      }
+
+      const playNe = e.target.closest("[data-play-netease]");
+      if (playNe && !e.target.closest("[data-del-netease]")) {
+        state.activeNeteaseId = playNe.dataset.playNetease;
+        if (MusicEngine.isPlaying) MusicEngine.pause();
+        saveState();
+        renderNeteaseSection();
+        return;
+      }
+
+      const delNe = e.target.closest("[data-del-netease]");
+      if (delNe) {
+        e.stopPropagation();
+        state.neteaseTracks = (state.neteaseTracks || []).filter((t) => t.id !== delNe.dataset.delNetease);
+        if (state.activeNeteaseId === delNe.dataset.delNetease) {
+          state.activeNeteaseId = state.neteaseTracks[0] ? state.neteaseTracks[0].id : "";
+        }
+        saveState();
+        renderNeteaseSection();
+        showToast("已移除该条网易云收藏");
+        return;
+      }
+
+      const selTrack = e.target.closest("[data-select-track]");
+      if (selTrack) {
+        MusicEngine.selectTrack(Number(selTrack.dataset.selectTrack));
         return;
       }
 

@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
   <title>我们的日常 · Private Memory Journal</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <!-- Subtle Paper Grain & Ambient Silk Glow -->
@@ -118,10 +118,7 @@
               </div>
               <div class="music-controls-mini">
                 <button id="musicNextBtn" class="mini-icon-btn" title="切换曲目">换曲</button>
-                <label class="mini-icon-btn" title="上传本地 MP3 音乐">
-                  传歌
-                  <input id="musicUploadInput" type="file" accept="audio/*" hidden />
-                </label>
+                <button id="openMusicDrawerBtn" class="mini-icon-btn mini-icon-accent" title="打开音乐盒 / 网易云">音乐盒 ▾</button>
               </div>
             </div>
           </div>
@@ -167,6 +164,23 @@
 
           <!-- Live Relationship Milestone Ribbon -->
           <div id="heroStatsRibbon" class="hero-stats-ribbon"></div>
+        </div>
+
+        <!-- Cinematic Infinite Flowing Photo Filmstrip -->
+        <div class="filmstrip-section">
+          <div class="filmstrip-head">
+            <div>
+              <div class="pulse-kicker">MEMORY FILMSTRIP</div>
+              <h3 class="pulse-title">流动的光影胶片</h3>
+            </div>
+            <div class="filmstrip-controls">
+              <button type="button" id="toggleFilmFlowBtn" class="icon-pill">❚❚ 暂停流动</button>
+              <button type="button" class="text-link-btn" data-jump="gallery">管理相册 →</button>
+            </div>
+          </div>
+          <div class="filmstrip-viewport" id="filmstripViewport">
+            <div class="filmstrip-track" id="filmstripTrack"></div>
+          </div>
         </div>
 
         <!-- Today's Quiet Status & Couple Micro-Interactions -->
@@ -713,6 +727,107 @@
     </div>
   </div>
 
+  <!-- 6.8 Luxury Vinyl Music Player & NetEase Cloud Music Modal -->
+  <div id="musicModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-lg music-drawer-card">
+      <div class="modal-head">
+        <div>
+          <div class="pulse-kicker">OUR PRIVATE JUKEBOX</div>
+          <h3>专属留声机 · 网易云音乐</h3>
+        </div>
+        <button class="modal-close" data-close="musicModal" aria-label="关闭">×</button>
+      </div>
+
+      <!-- Mode Switch Tabs -->
+      <div class="music-mode-tabs" id="musicModeTabs">
+        <button type="button" class="music-mode-btn is-active" data-music-mode="netease">☁ 网易云音乐</button>
+        <button type="button" class="music-mode-btn" data-music-mode="turntable">◉ 黑胶与本地音乐</button>
+      </div>
+
+      <!-- MODE A: NETEASE CLOUD MUSIC -->
+      <div id="musicPanelNetease" class="music-mode-panel is-active">
+        <form id="neteaseAddForm" class="netease-form">
+          <div class="netease-input-row">
+            <input
+              id="neteaseLinkInput"
+              type="text"
+              placeholder="粘贴网易云歌曲/歌单分享链接，或直接输入 ID（如 186016）"
+              required
+            />
+            <button type="submit" class="btn-primary btn-sm">加入并播放</button>
+          </div>
+          <div class="netease-sub-row">
+            <input id="neteaseTitleInput" type="text" placeholder="自定义歌名备注（可选，例如：我们的定情曲）" />
+            <span class="small-muted">支持网易云手机 App「复制链接」直接粘贴，自动同步给另一半</span>
+          </div>
+        </form>
+
+        <!-- Embedded NetEase Official Player -->
+        <div class="netease-player-stage">
+          <div id="neteaseIframeWrap" class="netease-iframe-wrap"></div>
+          <p class="small-muted" style="margin-top:8px;">提示：网易云部分 VIP 歌曲仅支持试听片段；普通版权歌曲与自建歌单可直接完整播放。</p>
+        </div>
+
+        <!-- Shared NetEase Playlist Vault -->
+        <div class="netease-list-head">
+          <span class="mood-sub-label">我们的云端歌单收藏（点击一键切歌）</span>
+        </div>
+        <div id="neteaseSavedList" class="netease-saved-list"></div>
+      </div>
+
+      <!-- MODE B: LUXURY TURNTABLE (BUILTIN AMBIENT + LOCAL MP3) -->
+      <div id="musicPanelTurntable" class="music-mode-panel">
+        <div class="turntable-stage">
+          <div class="turntable-platter-wrap">
+            <div id="bigVinylDisc" class="big-vinyl-disc">
+              <div class="big-vinyl-grooves"></div>
+              <div class="big-vinyl-label">
+                <span id="bigVinylMonogram">D &amp; A</span>
+              </div>
+            </div>
+            <div id="tonearm" class="tonearm"></div>
+          </div>
+
+          <div class="turntable-controls-col">
+            <div class="pulse-kicker">NOW PLAYING</div>
+            <h4 id="drawerTrackTitle" class="drawer-track-title">温柔钢琴 · 午后慢板</h4>
+            <p id="drawerTrackSub" class="small-muted">内置氛围轻音乐 · 随时离线播放</p>
+
+            <!-- Progress Bar (for Local MP3) -->
+            <div class="audio-progress-wrap" id="audioProgressWrap">
+              <span id="audioCurTime" class="mono-stamp">00:00</span>
+              <input id="audioSeekSlider" type="range" min="0" max="100" value="0" class="styled-slider" />
+              <span id="audioDurTime" class="mono-stamp">∞</span>
+            </div>
+
+            <!-- Main Transport Controls -->
+            <div class="transport-row">
+              <button type="button" id="drawerPrevBtn" class="transport-btn" title="上一曲">⏮</button>
+              <button type="button" id="drawerPlayBtn" class="transport-btn transport-play" title="播放/暂停">▶</button>
+              <button type="button" id="drawerNextBtn" class="transport-btn" title="下一曲">⏭</button>
+            </div>
+
+            <!-- Volume Control -->
+            <div class="volume-row">
+              <span class="small-muted">音量</span>
+              <input id="audioVolumeSlider" type="range" min="0" max="100" value="65" class="styled-slider" />
+              <span id="audioVolumeVal" class="mono-stamp">65%</span>
+            </div>
+
+            <div class="upload-mp3-row">
+              <label class="btn-outline" style="cursor:pointer;">
+                + 上传本地 MP3 歌曲
+                <input id="musicUploadInput" type="file" accept="audio/*" multiple hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div id="turntableTrackList" class="turntable-track-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- 7. Photo Lightbox Modal -->
   <div id="lightboxModal" class="lightbox-backdrop" aria-hidden="true">
     <button class="lightbox-close" id="lightboxClose" aria-label="关闭预览">×</button>
@@ -730,6 +845,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
