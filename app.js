@@ -6,6 +6,8 @@
   "use strict";
 
   const STORAGE_KEY = "our_daily_life_archive_v1";
+  const SUPABASE_URL = "https://kqlgxkrjoiozyrnjwyoy.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_BJgN4t7efArayn3D42qU6Q_KG_PItO0";
 
   // Generate warm film-style placeholder SVGs so first launch looks editorial & complete
   function makeFilmSvg(title, bg1, bg2, accent) {
@@ -176,8 +178,9 @@
 
   let state = loadState();
   let activePasscode = "";
-  let isCloudMode = location.protocol === "http:" || location.protocol === "https:";
+  let isCloudMode = true;
   let syncDebounce = null;
+  let isPushingCloud = false;
   let currentDiaryTag = "全部";
   let currentDiarySearch = "";
   let currentWishFilter = "all";
@@ -220,39 +223,56 @@
     }
   }
 
-  async function pushCloudState() {
+  async function callSupabaseRpc(fnName, params) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`
+      },
+      body: JSON.stringify(params)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  }
+
+  async function pushCloudState(newPasscode = null) {
     if (!isCloudMode || !activePasscode) return;
+    isPushingCloud = true;
     try {
-      const res = await fetch("/api/state", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Passcode": encodeURIComponent(activePasscode)
-        },
-        body: JSON.stringify(state)
+      const data = await callSupabaseRpc("save_archive", {
+        p_passcode: activePasscode,
+        p_payload: state,
+        p_new_passcode: newPasscode
       });
-      if (res.ok) {
+      if (data && data.ok) {
+        if (newPasscode) activePasscode = newPasscode;
         const btn = document.getElementById("syncNowBtn");
         if (btn) btn.textContent = "已同步 ✓";
         setTimeout(() => { if (btn) btn.textContent = "同步"; }, 1800);
       }
     } catch {
       // Offline fallback: localStorage already saved
+    } finally {
+      isPushingCloud = false;
     }
   }
 
   async function pullCloudState(silent = true) {
-    if (!isCloudMode || !activePasscode) return;
+    if (!isCloudMode || !activePasscode || isPushingCloud) return;
     try {
-      const res = await fetch("/api/state", {
-        headers: { "X-Passcode": encodeURIComponent(activePasscode) }
+      const data = await callSupabaseRpc("unlock_archive", {
+        p_passcode: activePasscode
       });
-      if (!res.ok) return;
-      const cloud = await res.json();
-      if (cloud && cloud.settings) {
-        state = Object.assign(structuredClone(DEFAULT_STATE), cloud);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        renderAll();
+      if (data && data.ok && data.state && data.state.settings) {
+        const incomingStr = JSON.stringify(data.state);
+        const currentStr = JSON.stringify(state);
+        if (incomingStr !== currentStr) {
+          state = Object.assign(structuredClone(DEFAULT_STATE), data.state);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+        }
         if (!silent) showToast("已从云端同步最新动态 ✓");
       }
     } catch {
@@ -1314,37 +1334,29 @@
 
       if (isCloudMode) {
         try {
-          const res = await fetch("/api/unlock", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ passcode: entered })
-          });
-          if (res.ok) {
-            const payload = await res.json();
+          const payload = await callSupabaseRpc("unlock_archive", { p_passcode: entered });
+          if (payload && payload.ok) {
             activePasscode = entered;
-            if (payload && payload.state && payload.state.settings) {
+            if (payload.state && payload.state.settings) {
               state = Object.assign(structuredClone(DEFAULT_STATE), payload.state);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               renderAll();
             } else {
-              // Seed cloud KV with current state on first launch
+              // First unlock ever: upload current local archive to Supabase cloud!
               await pushCloudState();
             }
             err.textContent = "";
             playOpeningSequence(true);
             return;
-          } else if (res.status === 401) {
+          } else {
             err.textContent = "密码不对哦，再试一次吧（默认 5201314）";
             card.classList.remove("shake");
             void card.offsetWidth;
             card.classList.add("shake");
             return;
-          } else {
-            // Static host without /api/unlock backend (e.g. EdgeOne Pages Drop): switch to local mode seamlessly
-            isCloudMode = false;
           }
         } catch {
-          // Fallback to local passcode check if offline
+          // Offline fallback to local passcode check
         }
       }
 
@@ -1634,13 +1646,12 @@
       const newPass = document.getElementById("setPasscode").value.trim() || "5201314";
       state.settings.passcode = newPass;
       state.settings.quote = document.getElementById("setQuote").value.trim();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
       if (isCloudMode && activePasscode) {
-        // Push update with current activePasscode so server updates to newPass, then update activePasscode
-        pushCloudState().then(() => { activePasscode = newPass; });
+        pushCloudState(newPass);
       } else {
         activePasscode = newPass;
       }
-      saveState();
       renderAll();
       closeModal("settingsModal");
       showToast("专属设置与新密码已保存");
@@ -2069,8 +2080,13 @@
   renderAll();
   bindEvents();
   setInterval(updateLiveCounter, 1000);
+  setInterval(() => {
+    if (document.visibilityState === "visible" && isCloudMode && activePasscode) {
+      pullCloudState(true);
+    }
+  }, 25000);
 
-  if ("serviceWorker" in navigator && isCloudMode) {
+  if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 })();

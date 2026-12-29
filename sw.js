@@ -1,4 +1,4 @@
-const CACHE_NAME = "our-daily-life-v6";
+const CACHE_NAME = "our-daily-life-v7";
 const SHELL_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
